@@ -1,0 +1,42 @@
+-- SyncSpecs.antt
+-- Especificaciones formales en AnTT (proof assistant de Rattle) para los
+-- invariantes del nucleo de sincronizacion de audio de sync-audio-rattle.
+--
+-- Estos predicados son espejados 1:1 por src/sync_core.rs en el binario
+-- nativo de Windows.
+
+module SyncSpecs
+
+-- Limite maximo de ajuste de frecuencia del PLL/resampler: +/- 5000 ppm (+/- 0.5%).
+-- Por debajo de este rango la variacion de tono es practicamente inaudible.
+MAX_ADJUST_PPM : Int
+MAX_ADJUST_PPM = 5000
+
+-- Un valor de ajuste en ppm esta acotado de forma segura.
+InPpmBounds : Int -> Prop
+InPpmBounds ppm = (-MAX_ADJUST_PPM <= ppm) && (ppm <= MAX_ADJUST_PPM)
+
+-- Una mascara de buffer circular valida corresponde a una capacidad potencia de dos (cap = mask + 1).
+IsPowerOfTwoMask : Nat -> Prop
+IsPowerOfTwoMask mask = (mask > 0) && ((mask & (mask + 1)) == 0)
+
+-- Un indice de slot en el buffer circular siempre cae dentro de [0, cap_mask].
+ValidRingIndex : Nat -> Nat -> Prop
+ValidRingIndex idx cap_mask = idx <= cap_mask
+
+-- Toda desviacion mayor al umbral positivo exige resincronizacion instantanea.
+ValidResyncDecision : Int -> Int -> Bool -> Prop
+ValidResyncDecision err_us threshold_us resync =
+  (threshold_us > 0) ->
+    (resync == ((err_us > threshold_us) || (err_us < -threshold_us)))
+
+-- Limites seguros de duracion nominal de paquete en microsegundos [5 ms, 20 ms].
+-- Impide que un paquete acumulado por stall de RAM infle la latencia objetivo.
+InPacketBounds : Int -> Prop
+InPacketBounds packet_us = (5000 <= packet_us) && (packet_us <= 20000)
+
+-- Predicado de watchdog de desfase entre dos salidas fisicas (A <-> B).
+InterDeviceSkewExceeded : Int -> Int -> Int -> Bool -> Prop
+InterDeviceSkewExceeded lat_a_us lat_b_us max_skew_us exceeded =
+  (max_skew_us > 0) ->
+    (exceeded == (((lat_a_us - lat_b_us) > max_skew_us) || ((lat_b_us - lat_a_us) > max_skew_us)))

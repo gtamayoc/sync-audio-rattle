@@ -1,0 +1,12 @@
+# BUILD.bazel para verificar el kernel de sincronizacion en Rattle (WSL2 / Linux x86-64).
+# Copiar esta carpeta dentro de un checkout bootstrapped de https://github.com/anthropics/rattle
+# o referenciarla como subpaquete local de Bazel.
+
+load("@rattle//rattle:defs.bzl", "rattle_library")
+
+rattle_library(
+    name = "sync_kernel",
+    srcs = ["src/sync_kernel.rt"],
+    specs = ["specs/SyncSpecs.antt"],
+    visibility = ["//visibility:public"],
+)

@@ -1,0 +1,122 @@
+// sync_kernel.rt
+// Nucleo matematico de sincronizacion escrito en Rattle (research preview de Anthropic).
+//
+// Cada funcion usa aritmetica entera determinista y contratos formales
+// (`#[total]`, `requires`, `ensures`) verificables por AnTT en x86-64 Linux.
+// El mismo comportamiento exacto se replica en `../src/sync_core.rs`.
+
+pub const MAX_ADJUST_PPM: i64 = 5_000;
+
+/// Acota una correccion de deriva (en partes por millon) al rango seguro [-5000, 5000].
+#[total]
+pub fn clamp_ppm(raw_ppm: i64) -> i64
+    ensures {
+        -5_000 <= result && result <= 5_000
+    }
+{
+    if raw_ppm < -MAX_ADJUST_PPM {
+        -MAX_ADJUST_PPM
+    } else if raw_ppm > MAX_ADJUST_PPM {
+        MAX_ADJUST_PPM
+    } else {
+        raw_ppm
+    }
+}
+
+/// Calcula la ranura fisica en un buffer circular de capacidad potencia de dos.
+/// `cap_mask` debe ser `capacity - 1`.
+#[total]
+pub fn ring_slot(pos: u64, cap_mask: u64) -> u64
+    requires {
+        cap_mask > 0 && (cap_mask & (cap_mask + 1)) == 0
+    }
+    ensures {
+        result <= cap_mask
+    }
+{
+    pos & cap_mask
+}
+
+/// Paso determinista del controlador PI/PLL en enteros (microsegundos -> ppm).
+///
+/// - `err_us`: error suavizado del nivel virtual en microsegundos (fill - target).
+/// - `integral_ppm`: deriva acumulada aprendida en ppm.
+/// - `acquiring`: `true` en la fase inicial de convergencia rapida.
+///
+/// Devuelve `(adjust_ppm, next_integral_ppm)` ambos garantizados dentro de [-5000, 5000].
+#[total]
+pub fn pll_step_ppm(err_us: i64, integral_ppm: i64, acquiring: bool) -> (i64, i64)
+    requires {
+        -5_000 <= integral_ppm && integral_ppm <= 5_000
+    }
+    ensures {
+        -5_000 <= result.0 && result.0 <= 5_000 &&
+        -5_000 <= result.1 && result.1 <= 5_000
+    }
+{
+    // Saturamos el error de entrada a +/- 200 ms para evitar overflow en la multiplicacion.
+    let clamped_err = if err_us < -200_000 {
+        -200_000
+    } else if err_us > 200_000 {
+        200_000
+    } else {
+        err_us
+    };
+
+    // Ganancias equivalentes a kp/ki del controlador continuo para dt ~ 10 ms:
+    //   adquisicion: kp = 0.45 -> ~450 ppm/ms, ki = 0.04 -> delta ~0.4 ppm/ms por paso
+    //   seguimiento: kp = 0.08 -> ~80 ppm/ms,  ki = 0.0015 -> delta ~0.015 ppm/ms por paso
+    let (p_term, i_delta) = if acquiring {
+        ((clamped_err * 9) / 20, clamped_err / 2_500)
+    } else {
+        ((clamped_err * 2) / 25, clamped_err / 66_000)
+    };
+
+    let next_integral = clamp_ppm(integral_ppm + i_delta);
+    let adjust = clamp_ppm(p_term + next_integral);
+    (adjust, next_integral)
+}
+
+/// Decide si el error de sincronizacion requiere resincronizacion instantanea con crossfade.
+#[total]
+pub fn needs_instant_resync(err_us: i64, threshold_us: i64) -> bool
+    requires {
+        threshold_us > 0
+    }
+    ensures {
+        result == (err_us > threshold_us || err_us < -threshold_us)
+    }
+{
+    err_us > threshold_us || err_us < -threshold_us
+}
+
+/// Acota la duracion nominal del paquete de captura al rango [5 ms, 20 ms] para
+/// evitar que un stall de RAM infle permanentemente la latencia objetivo.
+#[total]
+pub fn clamp_packet_us(raw_us: i64) -> i64
+    ensures {
+        5_000 <= result && result <= 20_000
+    }
+{
+    if raw_us < 5_000 {
+        5_000
+    } else if raw_us > 20_000 {
+        20_000
+    } else {
+        raw_us
+    }
+}
+
+/// Determina si el desfase entre dos salidas fisicas supera el umbral maximo permitido.
+#[total]
+pub fn inter_device_skew_exceeded(lat_a_us: i64, lat_b_us: i64, max_skew_us: i64) -> bool
+    requires {
+        max_skew_us > 0
+    }
+    ensures {
+        result == ((lat_a_us - lat_b_us) > max_skew_us || (lat_b_us - lat_a_us) > max_skew_us)
+    }
+{
+    let diff = lat_a_us - lat_b_us;
+    diff > max_skew_us || diff < -max_skew_us
+}

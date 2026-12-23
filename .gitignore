@@ -1,0 +1,6 @@
+/target/
+sync-audio.ini
+*.tmp
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,43 @@
+[package]
+name = "sync-audio-rattle"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Auto-calibrating dual-device audio synchronizer for Windows (USB + Jack) with a formal Rattle/AnTT kernel specification"
+readme = "README.md"
+
+[lib]
+name = "sync_audio_rattle"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sync-audio-rattle"
+path = "src/main.rs"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+panic = "abort"
+strip = "symbols"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+    "Win32_Devices_Properties",
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_Multimedia",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Performance",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Controls",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
