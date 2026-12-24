@@ -15,6 +15,7 @@ BUILD.bazel text eol=lf
 
 # Activos binarios
 *.png binary
+*.jpg binary
 
 # Excluir archivos internos de los archivos comprimidos de release (git archive)
 .github export-ignore
