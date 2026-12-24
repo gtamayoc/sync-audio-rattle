@@ -1,6 +1,6 @@
 [package]
 name = "sync-audio-rattle"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 license = "MIT"
 authors = ["Giuseppe <101758625+gtamayoc@users.noreply.github.com>"]
@@ -26,7 +26,7 @@ panic = "abort"
 strip = "symbols"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = [
+windows = { version = "0.101", features = [
     "Win32_Devices_Properties",
     "Win32_Devices_FunctionDiscovery",
     "Win32_Foundation",
