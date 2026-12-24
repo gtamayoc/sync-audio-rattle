@@ -105,7 +105,7 @@ Example: `fix(gui): keep Dual-Out band collapsed when disabled`
 
 ## Tag-Only Release Process
 
-`.github/workflows/release.yml` runs **only** when a semver tag (`v[0-9]+.[0-9]+.[0-9]+` or `v[0-9]+.[0-9]+.[0-9]+-*`) is pushed. Pushing commits does not trigger releases.
+`.github/workflows/release.yml` runs **only** when a semver tag (`v[0-9]+.[0-9]+.[0-9]+` or `v[0-9]+.[0-9]+.[0-9]+-*`) is pushed, and it verifies that the tagged commit is reachable from `main` (preventing accidental releases from `develop` or feature branches). Pushing commits does not trigger releases.
 
 To publish a new version (e.g. `1.1.0`):
 
@@ -133,7 +133,8 @@ To publish a new version (e.g. `1.1.0`):
    git merge --ff-only main
    git push origin develop
    ```
-5. Create and push the **annotated** release tag (this triggers `release.yml`):
+   > **Note:** When `develop` fast-forwards to the exact same commit as `main`, `.github/workflows/ci.yml` automatically skips the redundant CI jobs on `develop`.
+5. Wait for the post-merge `CI` run on `main` to pass (green), then create and push the **annotated** release tag (this triggers `release.yml`, avoiding unnecessary overlap between `CI` and `Release`):
    ```powershell
    git checkout main
    git tag -a v1.1.0 -m "Release v1.1.0"
