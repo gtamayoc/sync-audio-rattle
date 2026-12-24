@@ -15,7 +15,7 @@ Usa este archivo para decidir rápidamente qué archivos tocar según la tarea y
 | [`rattle-spec/README.md`](rattle-spec/README.md) | Explicación y guía WSL2 de la especificación formal Rattle/AnTT. | Instrucciones del build rutinario de Windows. |
 | `sync-audio.ini` *(gitignored)* | Configuración y GUIDs reales de dispositivos en la máquina local. | Nada que deba versionarse ni sobrescribirse en pruebas. |
 | `.github/` | Workflows CI/CD (`ci.yml`, `release.yml`), Dependabot, `CODEOWNERS` y plantillas YAML de Issues/PR. | Secretos o lógica de audio. |
-| `docs/assets/` | Capturas reales de la GUI y banner `social-preview.png` para README y GitHub. | Capturas con GUIDs privados. |
+| `docs/assets/` | Capturas reales de la GUI y banner `social-preview.jpg` para README y GitHub. | Capturas con GUIDs privados. |
 
 ## 2. Matriz de asignación de tareas → archivos de código
 
