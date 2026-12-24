@@ -1,6 +1,10 @@
 **English** | [Español](README.es.md)
 
-# SyncAudio Rattle
+<p align="center">
+  <img src="docs/assets/social-preview.jpg" alt="SyncAudio Rattle — Zero-Drift Dual-Device Audio Sync for Windows" width="100%" />
+</p>
+
+<h1 align="center">SyncAudio Rattle</h1>
 
 **Low-latency dual-device audio synchronizer and splitter for Windows 10/11 (WASAPI).** Play system audio simultaneously on two different headphones or speakers (such as a **USB headset** and a **3.5 mm jack** output) with **zero drift**—even under heavy RAM and CPU pressure—powered by Rust, a hardware-clock PLL, RAM-locked ring buffers, optional acoustic mic auto-calibration, and a companion **Rattle / AnTT** formal kernel specification.
 

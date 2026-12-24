@@ -39,12 +39,12 @@ Este archivo conserva decisiones arquitectónicas ("por qué"), restricciones de
    - *Por qué:* `Loopback` funciona sin software adicional reflejando la salida predeterminada; `DualOutVirtual` captura un cable virtual (como VB-Cable) y alimenta ambos dispositivos en paralelo para lograr `0.0 ms` relativos reales.
 
 6. **GUI nativa Win32 en español y configuración local en `sync-audio.ini`**
-   - *Por qué:* minimiza dependencias (`windows` 0.61) y evita empaquetar runtimes gráficos pesados; el idioma de UI/CLI es español.
+   - *Por qué:* minimiza dependencias (`windows` 0.101) y evita empaquetar runtimes gráficos pesados; el idioma de UI/CLI es español.
    - *Consecuencia:* `sync-audio.ini` se lee/escribe relativo al directorio actual y permanece en `.gitignore` para proteger los GUIDs de hardware del usuario.
 
 ## Línea base verificada
 
-- **Versión actual:** `v1.0.0` (flujo Gitflow con ramas `main` y `develop`).
+- **Versión actual:** `v1.0.1` (flujo Gitflow con ramas `main` y `develop`, protegidas por Repository Rulesets en GitHub).
 - **CI/CD:** `.github/workflows/ci.yml` (build/test/clippy/fmt en Windows, pruebas de núcleo en Linux y auditoría `rustsec/audit-check`) y `.github/workflows/release.yml` (publicación automática exclusivamente por tag semántico `v*.*.*`).
 - **Verificación offline (no cubre rutas live `#[cfg(windows)]` WASAPI/Win32):**
   - `cargo fmt --all -- --check`

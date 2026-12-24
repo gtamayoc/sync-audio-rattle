@@ -123,16 +123,15 @@ To publish a new version (e.g. `1.1.0`):
    cargo test
    git commit -am "chore(release): prepare v1.1.0"
    ```
-4. Merge into `main` and sync back to `develop`:
+4. Open a pull request from `release/v1.1.0` into `main` (GitHub Rulesets protect `main` from direct pushes, force-pushes, and deletion, and require all 3 CI checks to pass), merge it, then sync `develop`:
    ```powershell
+   gh pr create --base main --head release/v1.1.0 --title "release: v1.1.0"
+   # After CI checks pass and the PR is merged:
    git checkout main
-   git merge --no-ff release/v1.1.0 -m "release: v1.1.0"
-   git push origin main
-
+   git pull origin main
    git checkout develop
    git merge --ff-only main
    git push origin develop
-   git branch -d release/v1.1.0
    ```
 5. Create and push the **annotated** release tag (this triggers `release.yml`):
    ```powershell
