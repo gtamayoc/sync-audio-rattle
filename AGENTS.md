@@ -1,6 +1,15 @@
+# Scope & routing
+
+- Keep each kind of project knowledge in its assigned file:
+  - `AGENTS.md`: only non-discoverable commands, landmines, and invariants (do not add architecture overviews, task lists, or session logs here).
+  - `MEMORY.md`: persistent architectural decisions ("why"), verified empirical findings, and cross-session context (never store private device GUIDs from `sync-audio.ini`).
+  - `TASKS.md`: active backlog and the task-to-file assignment matrix (consult when routing new work to modules).
+  - `README.md` / `rattle-spec/README.md`: user-facing usage and setup docs.
+
 # Non-discoverable commands & verification
 
-- This repo has no CI workflow. Before finishing changes, run from `sync-audio-rattle/`:
+- `.github/workflows/ci.yml` runs on push/PR. Before finishing changes, run locally from `sync-audio-rattle/`:
+  - `cargo fmt --all -- --check`
   - `cargo test`
   - `cargo clippy --all-targets -- -D warnings`
 - Automated tests only cover offline DSP, config, and calibration math; live WASAPI/Win32 paths (`#[cfg(windows)]`) are not covered by `cargo test` and require manual verification (`--list`, `--run`, `--gui`).

@@ -1,0 +1,25 @@
+* text=auto
+
+# Unix / WSL2 / Rattle / código fuente (LF)
+*.sh text eol=lf
+*.rt text eol=lf
+*.antt text eol=lf
+BUILD.bazel text eol=lf
+*.rs text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+
+# Scripts de Windows (CRLF)
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Activos binarios
+*.png binary
+
+# Excluir archivos internos de los archivos comprimidos de release (git archive)
+.github export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+AGENTS.md export-ignore
+MEMORY.md export-ignore
+TASKS.md export-ignore

@@ -1,6 +1,34 @@
+# Rust / Cargo / Windows build & profiling artifacts
+# (Cargo.lock se mantiene versionado porque es un crate binario)
 /target/
+*.pdb
+*.profraw
+*.profdata
+**/*.rs.bk
+
+# Configuración local y notas privadas (GUIDs reales de dispositivos)
 sync-audio.ini
+*.local.ini
+*.local.md
+
+# Salidas locales de Bazel / Rattle
+bazel-*
+rattle-spec/bazel-*
+
+# Archivos temporales, logs y metadatos del sistema operativo
 *.tmp
+*.bak
 *.log
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# Editores / IDEs y archivos temporales de agentes locales
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.gemini/
+.claude/settings.local.json
+.scratch/
