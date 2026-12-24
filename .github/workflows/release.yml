@@ -1,0 +1,157 @@
+name: Release
+
+# Releases are triggered EXCLUSIVELY by pushing a Semantic Versioning Git tag.
+# Normal commits and merges to main/develop NEVER create a release.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-windows:
+    name: Build, verify & publish Windows release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate tag matches Cargo.toml version
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if (-not $tag.StartsWith("v")) {
+            throw "Release tag must start with 'v', got: $tag"
+          }
+          $tagVersion = $tag.Substring(1)
+          $cargoToml = Get-Content -Raw "Cargo.toml"
+          if ($cargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
+            throw "Could not parse package version from Cargo.toml"
+          }
+          $cargoVersion = $Matches[1]
+          Write-Host "Tag version: $tagVersion | Cargo.toml version: $cargoVersion"
+          if ($tagVersion -ne $cargoVersion) {
+            throw "Version mismatch: tag is $tag ($tagVersion) but Cargo.toml is $cargoVersion"
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$cargoVersion" >> $env:GITHUB_OUTPUT
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Quality gates (fmt, clippy, test)
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test --verbose
+        shell: pwsh
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Smoke-check release binary & PE subsystem
+        shell: pwsh
+        run: |
+          $exe = "target/release/sync-audio-rattle.exe"
+          $out = (& $exe --version | Out-String).Trim()
+          $expected = "sync-audio-rattle ${{ steps.meta.outputs.version }}"
+          Write-Host "Binary output: $out"
+          if ($out -ne $expected) {
+            throw "Expected '$expected', got '$out'"
+          }
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
+          $peOffset = [System.BitConverter]::ToUInt32($bytes, 0x3C)
+          $subsystem = [System.BitConverter]::ToUInt16($bytes, $peOffset + 24 + 68)
+          Write-Host "PE Subsystem: $subsystem"
+          if ($subsystem -ne 2) {
+            throw "Expected IMAGE_SUBSYSTEM_WINDOWS_GUI (2), got $subsystem"
+          }
+
+      - name: Package release artifacts & SHA-256 checksums
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          New-Item -ItemType Directory -Force -Path "dist", "stage" | Out-Null
+
+          Copy-Item "target/release/sync-audio-rattle.exe" "stage/sync-audio-rattle.exe"
+          foreach ($doc in @("README.md", "README.es.md", "LICENSE", "CHANGELOG.md")) {
+            if (Test-Path $doc) {
+              Copy-Item $doc "stage/$doc"
+            }
+          }
+
+          $zipName = "sync-audio-rattle-$tag-windows-x86_64.zip"
+          $exeName = "sync-audio-rattle-windows-x86_64.exe"
+          Compress-Archive -Path "stage/*" -DestinationPath "dist/$zipName" -Force
+          Copy-Item "target/release/sync-audio-rattle.exe" "dist/$exeName" -Force
+
+          $hashes = @()
+          foreach ($file in @($zipName, $exeName)) {
+            $hash = (Get-FileHash "dist/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+            $hashes += "$hash  $file"
+          }
+          $hashes | Out-File -FilePath "dist/SHA256SUMS.txt" -Encoding ascii
+          Write-Host "=== SHA256SUMS.txt ==="
+          Get-Content "dist/SHA256SUMS.txt"
+
+      - name: Generate build provenance attestations
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/sync-audio-rattle-*-windows-x86_64.zip
+            dist/sync-audio-rattle-windows-x86_64.exe
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $escaped = [regex]::Escape($version)
+          $changelog = Get-Content -Raw "CHANGELOG.md"
+          $pattern = "(?ms)^## \[$escaped\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)"
+          if ($changelog -match $pattern) {
+            $notes = $Matches[1].Trim()
+          } else {
+            $notes = "Release ${{ steps.meta.outputs.tag }} of SyncAudio Rattle."
+          }
+
+          $verifyBlock = @"
+
+          ---
+
+          ### Verification
+
+          ``````powershell
+          Get-FileHash .\sync-audio-rattle-windows-x86_64.exe -Algorithm SHA256
+          Get-Content .\SHA256SUMS.txt
+          gh attestation verify .\sync-audio-rattle-windows-x86_64.exe --repo ${{ github.repository }}
+          ``````
+
+          > **Note on Windows SmartScreen:** This executable is not signed with a commercial Authenticode certificate. Use the SHA-256 checksums or GitHub build provenance attestation above to verify integrity.
+          "@
+
+          ($notes + "`n" + $verifyBlock) | Out-File -FilePath "release_notes.md" -Encoding utf8
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*
+          body_path: release_notes.md
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true

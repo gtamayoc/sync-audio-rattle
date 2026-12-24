@@ -1,0 +1,41 @@
+name: Feature Request
+description: Suggest a new feature, hardware workflow, or improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for suggesting an improvement for SyncAudio Rattle!
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What problem or limitation are you running into?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the behavior or feature you would like to see.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Audio Engine / Synchronization (PLL, crossfade, latency)
+        - WASAPI / Device Routing (Loopback, Dual-Out, hot-plug)
+        - Acoustic Auto-Calibration
+        - Desktop GUI (Win32)
+        - CLI
+        - Formal Spec (rattle-spec)
+        - Documentation / Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any workarounds or alternative designs you have considered.

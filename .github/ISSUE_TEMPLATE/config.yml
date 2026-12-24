@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Support & Audio Setup Questions (Discussions)
+    url: https://github.com/gtamayoc/sync-audio-rattle/discussions
+    about: Ask questions about setup, VB-Cable, latency tuning, or hardware compatibility.
+  - name: Troubleshooting Guide
+    url: https://github.com/gtamayoc/sync-audio-rattle/blob/main/SUPPORT.md
+    about: Common fixes for SmartScreen, microphone calibration, and Windows audio settings.
+  - name: Report a Security Vulnerability
+    url: https://github.com/gtamayoc/sync-audio-rattle/security/advisories/new
+    about: Please do NOT report security issues publicly. Use Private Vulnerability Reporting.
