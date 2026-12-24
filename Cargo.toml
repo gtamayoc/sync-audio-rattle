@@ -1,10 +1,15 @@
 [package]
 name = "sync-audio-rattle"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 license = "MIT"
+authors = ["Giuseppe <101758625+gtamayoc@users.noreply.github.com>"]
 description = "Auto-calibrating dual-device audio synchronizer for Windows (USB + Jack) with a formal Rattle/AnTT kernel specification"
+repository = "https://github.com/gtamayoc/sync-audio-rattle"
+homepage = "https://github.com/gtamayoc/sync-audio-rattle"
 readme = "README.md"
+keywords = ["audio", "wasapi", "windows", "sync", "loopback"]
+categories = ["multimedia::audio", "os::windows-apis"]
 
 [lib]
 name = "sync_audio_rattle"

@@ -355,17 +355,19 @@ mod imp {
                 if !source_open && now >= source_retry_at {
                     dirty = true;
                 }
-                if slots
-                    .iter()
-                    .any(|s| s.state != TargetState::Playing && s.state != TargetState::IsSource && now >= s.retry_at)
-                {
+                if slots.iter().any(|s| {
+                    s.state != TargetState::Playing
+                        && s.state != TargetState::IsSource
+                        && now >= s.retry_at
+                }) {
                     dirty = true;
                 }
             }
 
             if dirty {
                 // Reconcile selected target slots.
-                let selected: Vec<&DeviceConfig> = cfg.devices.iter().filter(|d| d.selected).collect();
+                let selected: Vec<&DeviceConfig> =
+                    cfg.devices.iter().filter(|d| d.selected).collect();
                 let mut next_slots = Vec::with_capacity(selected.len());
                 for dev in &selected {
                     if let Some(pos) = slots.iter().position(|s| s.id == dev.id) {
@@ -390,7 +392,9 @@ mod imp {
                 // Determine desired source endpoint.
                 let wanted_source = match cfg.mode {
                     RoutingMode::Loopback => default_render_id(&enumerator).unwrap_or_default(),
-                    RoutingMode::DualOutVirtual => cfg.virtual_source_id.clone().unwrap_or_default(),
+                    RoutingMode::DualOutVirtual => {
+                        cfg.virtual_source_id.clone().unwrap_or_default()
+                    }
                 };
 
                 if source_open && wanted_source != source_id {
@@ -714,8 +718,7 @@ mod imp {
                         return Ok(());
                     }
                     let frames = target.stream.queue_frames - padding;
-                    let sample_count =
-                        frames as usize * target.stream.format.channels as usize;
+                    let sample_count = frames as usize * target.stream.format.channels as usize;
                     let out = &mut target.out_scratch[..sample_count];
                     let audible = target.pipeline.pull(out, frames as usize, now);
                     target.stream.write_frames(frames, out, audible)
