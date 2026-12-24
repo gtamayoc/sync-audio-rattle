@@ -124,7 +124,12 @@ pub fn run() -> windows::core::Result<()> {
         let layout = UiLayout::for_dual_out(visible);
         let cmd = if visible { SW_SHOW } else { SW_HIDE };
         unsafe {
-            for id in [ID_MODE_LOOPBACK, ID_MODE_DUAL, ID_VIRTUAL_INFO, ID_VIRTUAL_COMBO] {
+            for id in [
+                ID_MODE_LOOPBACK,
+                ID_MODE_DUAL,
+                ID_VIRTUAL_INFO,
+                ID_VIRTUAL_COMBO,
+            ] {
                 if let Ok(ctrl) = GetDlgItem(Some(hwnd), id as i32) {
                     let _ = ShowWindow(ctrl, cmd);
                 }
@@ -268,9 +273,11 @@ pub fn run() -> windows::core::Result<()> {
 
         let endpoints = wasapi::list_render_devices().unwrap_or_default();
         let preferred_vc = wasapi::pick_preferred_virtual_cable(&endpoints);
-        let virtual_hint = preferred_vc
-            .map(|e| format!("Fuente virtual Dual-Out: {}", e.name))
-            .unwrap_or_else(|| "Cable virtual: no detectado (usa Loopback o instala VB-Cable)".to_owned());
+        let virtual_hint = if preferred_vc.is_some() {
+            "Fuente virtual Dual-Out:".to_owned()
+        } else {
+            "Cable virtual: no detectado (usa Loopback)".to_owned()
+        };
         set_text(hwnd, ID_VIRTUAL_INFO, &virtual_hint);
 
         let mut st = state().lock().expect("ui state poisoned");
@@ -292,7 +299,11 @@ pub fn run() -> windows::core::Result<()> {
             SendMessageW(combo, CB_RESETCONTENT, Some(WPARAM(0)), Some(LPARAM(0)));
             let mut selected_idx = 0_usize;
             for (i, ep) in st.endpoints.iter().enumerate() {
-                let tag = if ep.is_virtual_cable { " [Virtual]" } else { "" };
+                let tag = if ep.is_virtual_cable {
+                    " [Virtual]"
+                } else {
+                    ""
+                };
                 let wlabel = to_wide(&format!("{}{tag}", ep.name));
                 SendMessageW(
                     combo,
@@ -314,8 +325,16 @@ pub fn run() -> windows::core::Result<()> {
             }
         }
 
-        set_checked(hwnd, ID_MODE_LOOPBACK, st.config.mode == RoutingMode::Loopback);
-        set_checked(hwnd, ID_MODE_DUAL, st.config.mode == RoutingMode::DualOutVirtual);
+        set_checked(
+            hwnd,
+            ID_MODE_LOOPBACK,
+            st.config.mode == RoutingMode::Loopback,
+        );
+        set_checked(
+            hwnd,
+            ID_MODE_DUAL,
+            st.config.mode == RoutingMode::DualOutVirtual,
+        );
 
         let layout = UiLayout::for_dual_out(st.dual_out_enabled);
         for (i, ep) in st.endpoints.iter().take(MAX_ROWS).enumerate() {
@@ -528,7 +547,13 @@ pub fn run() -> windows::core::Result<()> {
                 .unwrap_or_default();
             let skew_note = telem
                 .as_ref()
-                .filter(|t| t.targets.iter().filter(|x| x.state == TargetState::Playing).count() >= 2)
+                .filter(|t| {
+                    t.targets
+                        .iter()
+                        .filter(|x| x.state == TargetState::Playing)
+                        .count()
+                        >= 2
+                })
                 .map(|t| format!(" | Desfase A↔B: {:.2} ms", t.max_skew_ms))
                 .unwrap_or_default();
             format!(
@@ -559,12 +584,8 @@ pub fn run() -> windows::core::Result<()> {
                             ID_MENU_ENABLE_DUAL_OUT,
                             w!("Habilitar modo Dual-Out (experimental)"),
                         );
-                        let _ = AppendMenuW(
-                            menubar,
-                            MF_POPUP,
-                            settings_menu.0 as usize,
-                            w!("Ajustes"),
-                        );
+                        let _ =
+                            AppendMenuW(menubar, MF_POPUP, settings_menu.0 as usize, w!("Ajustes"));
                         let _ = SetMenu(hwnd, Some(menubar));
                     }
                 }
@@ -606,7 +627,9 @@ pub fn run() -> windows::core::Result<()> {
                     hwnd,
                     w!("COMBOBOX"),
                     "",
-                    WINDOW_STYLE(WS_CHILD.0 | WS_VISIBLE.0 | CBS_DROPDOWNLIST as u32 | WS_VSCROLL.0),
+                    WINDOW_STYLE(
+                        WS_CHILD.0 | WS_VISIBLE.0 | CBS_DROPDOWNLIST as u32 | WS_VSCROLL.0,
+                    ),
                     330,
                     34,
                     340,
@@ -617,21 +640,131 @@ pub fn run() -> windows::core::Result<()> {
                 let layout = UiLayout::for_dual_out(false);
 
                 // Action buttons
-                make_ctrl(hwnd, w!("BUTTON"), "Iniciar", WS_CHILD | WS_VISIBLE, 16, layout.actions_y, 95, 30, ID_BTN_START);
-                make_ctrl(hwnd, w!("BUTTON"), "Detener", WS_CHILD | WS_VISIBLE, 120, layout.actions_y, 95, 30, ID_BTN_STOP);
-                make_ctrl(hwnd, w!("BUTTON"), "Recalibrar ahora", WS_CHILD | WS_VISIBLE, 224, layout.actions_y, 135, 30, ID_BTN_RESYNC);
-                make_ctrl(hwnd, w!("BUTTON"), "Auto-Calibrar (Mic)", WS_CHILD | WS_VISIBLE, 368, layout.actions_y, 150, 30, ID_BTN_CALIBRATE);
-                make_ctrl(hwnd, w!("BUTTON"), "Actualizar", WS_CHILD | WS_VISIBLE, 528, layout.actions_y, 100, 30, ID_BTN_REFRESH);
+                make_ctrl(
+                    hwnd,
+                    w!("BUTTON"),
+                    "Iniciar",
+                    WS_CHILD | WS_VISIBLE,
+                    16,
+                    layout.actions_y,
+                    95,
+                    30,
+                    ID_BTN_START,
+                );
+                make_ctrl(
+                    hwnd,
+                    w!("BUTTON"),
+                    "Detener",
+                    WS_CHILD | WS_VISIBLE,
+                    120,
+                    layout.actions_y,
+                    95,
+                    30,
+                    ID_BTN_STOP,
+                );
+                make_ctrl(
+                    hwnd,
+                    w!("BUTTON"),
+                    "Recalibrar ahora",
+                    WS_CHILD | WS_VISIBLE,
+                    224,
+                    layout.actions_y,
+                    135,
+                    30,
+                    ID_BTN_RESYNC,
+                );
+                make_ctrl(
+                    hwnd,
+                    w!("BUTTON"),
+                    "Auto-Calibrar (Mic)",
+                    WS_CHILD | WS_VISIBLE,
+                    368,
+                    layout.actions_y,
+                    150,
+                    30,
+                    ID_BTN_CALIBRATE,
+                );
+                make_ctrl(
+                    hwnd,
+                    w!("BUTTON"),
+                    "Actualizar",
+                    WS_CHILD | WS_VISIBLE,
+                    528,
+                    layout.actions_y,
+                    100,
+                    30,
+                    ID_BTN_REFRESH,
+                );
 
                 // Table header
-                make_ctrl(hwnd, w!("STATIC"), "Usar   Dispositivo de salida", WS_CHILD | WS_VISIBLE, 16, layout.header_y, 360, 20, ID_HDR_DEVICE);
-                make_ctrl(hwnd, w!("STATIC"), "Offset ms", WS_CHILD | WS_VISIBLE, 390, layout.header_y, 70, 20, ID_HDR_OFFSET);
-                make_ctrl(hwnd, w!("STATIC"), "Gain", WS_CHILD | WS_VISIBLE, 470, layout.header_y, 60, 20, ID_HDR_GAIN);
-                make_ctrl(hwnd, w!("STATIC"), "Fase", WS_CHILD | WS_VISIBLE, 542, layout.header_y, 48, 20, ID_HDR_PHASE);
-                make_ctrl(hwnd, w!("STATIC"), "Test", WS_CHILD | WS_VISIBLE, 600, layout.header_y, 68, 20, ID_HDR_TEST);
+                make_ctrl(
+                    hwnd,
+                    w!("STATIC"),
+                    "Usar   Dispositivo de salida",
+                    WS_CHILD | WS_VISIBLE,
+                    16,
+                    layout.header_y,
+                    360,
+                    20,
+                    ID_HDR_DEVICE,
+                );
+                make_ctrl(
+                    hwnd,
+                    w!("STATIC"),
+                    "Offset ms",
+                    WS_CHILD | WS_VISIBLE,
+                    390,
+                    layout.header_y,
+                    70,
+                    20,
+                    ID_HDR_OFFSET,
+                );
+                make_ctrl(
+                    hwnd,
+                    w!("STATIC"),
+                    "Gain",
+                    WS_CHILD | WS_VISIBLE,
+                    470,
+                    layout.header_y,
+                    60,
+                    20,
+                    ID_HDR_GAIN,
+                );
+                make_ctrl(
+                    hwnd,
+                    w!("STATIC"),
+                    "Fase",
+                    WS_CHILD | WS_VISIBLE,
+                    542,
+                    layout.header_y,
+                    48,
+                    20,
+                    ID_HDR_PHASE,
+                );
+                make_ctrl(
+                    hwnd,
+                    w!("STATIC"),
+                    "Test",
+                    WS_CHILD | WS_VISIBLE,
+                    600,
+                    layout.header_y,
+                    68,
+                    20,
+                    ID_HDR_TEST,
+                );
 
                 // Status bar
-                make_ctrl(hwnd, w!("STATIC"), "Listo", WS_CHILD | WS_VISIBLE, 16, layout.status_y, 680, 36, ID_STATUS_BAR);
+                make_ctrl(
+                    hwnd,
+                    w!("STATIC"),
+                    "Listo",
+                    WS_CHILD | WS_VISIBLE,
+                    16,
+                    layout.status_y,
+                    680,
+                    36,
+                    ID_STATUS_BAR,
+                );
 
                 rebuild_device_rows(hwnd);
                 let _ = SetTimer(Some(hwnd), TIMER_ID, 250, None);
@@ -761,7 +894,11 @@ pub fn run() -> windows::core::Result<()> {
                     unsafe {
                         let menu = GetMenu(hwnd);
                         if !menu.is_invalid() {
-                            let flag = if enabled { MF_CHECKED.0 } else { MF_UNCHECKED.0 };
+                            let flag = if enabled {
+                                MF_CHECKED.0
+                            } else {
+                                MF_UNCHECKED.0
+                            };
                             let _ = CheckMenuItem(
                                 menu,
                                 ID_MENU_ENABLE_DUAL_OUT as u32,

@@ -201,14 +201,7 @@ fn channel_positions(channels: usize, mask: u32) -> Vec<u32> {
     positions
 }
 
-fn route_speaker(
-    pos: u32,
-    gain: f32,
-    depth: u8,
-    dst: &[u32],
-    src_all: u32,
-    column: &mut [f32],
-) {
+fn route_speaker(pos: u32, gain: f32, depth: u8, dst: &[u32], src_all: u32, column: &mut [f32]) {
     if depth > 3 {
         return;
     }
@@ -220,7 +213,9 @@ fn route_speaker(
     let has = |p: u32| dst.contains(&p);
     let next = depth + 1;
     match pos {
-        speaker::FL | speaker::FR => route_speaker(speaker::FC, gain * H, next, dst, src_all, column),
+        speaker::FL | speaker::FR => {
+            route_speaker(speaker::FC, gain * H, next, dst, src_all, column)
+        }
         speaker::FC | speaker::TFC | speaker::TC => {
             if has(speaker::FC) {
                 route_speaker(speaker::FC, gain * H, next, dst, src_all, column);
@@ -234,7 +229,11 @@ fn route_speaker(
         speaker::FRC | speaker::TFR => route_speaker(speaker::FR, gain, next, dst, src_all, column),
         speaker::SL | speaker::TBL => {
             if has(speaker::BL) {
-                let g = if src_all & speaker::BL != 0 { gain * H } else { gain };
+                let g = if src_all & speaker::BL != 0 {
+                    gain * H
+                } else {
+                    gain
+                };
                 route_speaker(speaker::BL, g, next, dst, src_all, column);
             } else {
                 route_speaker(speaker::FL, gain * H, next, dst, src_all, column);
@@ -242,7 +241,11 @@ fn route_speaker(
         }
         speaker::SR | speaker::TBR => {
             if has(speaker::BR) {
-                let g = if src_all & speaker::BR != 0 { gain * H } else { gain };
+                let g = if src_all & speaker::BR != 0 {
+                    gain * H
+                } else {
+                    gain
+                };
                 route_speaker(speaker::BR, g, next, dst, src_all, column);
             } else {
                 route_speaker(speaker::FR, gain * H, next, dst, src_all, column);
@@ -250,7 +253,11 @@ fn route_speaker(
         }
         speaker::BL => {
             if has(speaker::SL) {
-                let g = if src_all & speaker::SL != 0 { gain * H } else { gain };
+                let g = if src_all & speaker::SL != 0 {
+                    gain * H
+                } else {
+                    gain
+                };
                 route_speaker(speaker::SL, g, next, dst, src_all, column);
             } else {
                 route_speaker(speaker::FL, gain * H, next, dst, src_all, column);
@@ -258,7 +265,11 @@ fn route_speaker(
         }
         speaker::BR => {
             if has(speaker::SR) {
-                let g = if src_all & speaker::SR != 0 { gain * H } else { gain };
+                let g = if src_all & speaker::SR != 0 {
+                    gain * H
+                } else {
+                    gain
+                };
                 route_speaker(speaker::SR, g, next, dst, src_all, column);
             } else {
                 route_speaker(speaker::FR, gain * H, next, dst, src_all, column);

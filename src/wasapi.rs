@@ -52,9 +52,8 @@ mod imp {
     use windows::Win32::Media::Audio::{
         eCapture, eConsole, eRender, IAudioCaptureClient, IAudioClient, IAudioClock,
         IAudioRenderClient, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator,
-        AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED,
-        AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_LOOPBACK, DEVICE_STATE_ACTIVE,
-        WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
+        AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+        AUDCLNT_STREAMFLAGS_LOOPBACK, DEVICE_STATE_ACTIVE, WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
     };
     use windows::Win32::Media::Multimedia::WAVE_FORMAT_IEEE_FLOAT;
     use windows::Win32::System::Com::StructuredStorage::PropVariantToString;
@@ -156,7 +155,7 @@ mod imp {
 
     impl Drop for HandleGuard {
         fn drop(&mut self) {
-            if !self.0.is_invalid() && !self.0.0.is_null() {
+            if !self.0.is_invalid() && !self.0 .0.is_null() {
                 // SAFETY: handle owned by this guard.
                 unsafe {
                     let _ = CloseHandle(self.0);
@@ -175,8 +174,7 @@ mod imp {
             let mut task_index = 0_u32;
             // SAFETY: registers the calling thread with MMCSS.
             let handle = unsafe {
-                AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut task_index)
-                    .unwrap_or_default()
+                AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut task_index).unwrap_or_default()
             };
             unsafe {
                 let _ = SetThreadPriority(
@@ -362,7 +360,12 @@ mod imp {
             device_id: &str,
         ) -> windows::core::Result<Self> {
             let device = open_device_by_id(enumerator, device_id)?;
-            let mut chosen: Option<(IAudioClient, ParsedFormat, Option<HandleGuard>, *mut WAVEFORMATEX)> = None;
+            let mut chosen: Option<(
+                IAudioClient,
+                ParsedFormat,
+                Option<HandleGuard>,
+                *mut WAVEFORMATEX,
+            )> = None;
             let mut last_err: Option<windows::core::Error> = None;
 
             for attempt in 0..2 {
@@ -502,7 +505,8 @@ mod imp {
                     if space >= self.silent_frames / 2 {
                         if let Ok(_buf) = unsafe { sr.GetBuffer(space) } {
                             unsafe {
-                                let _ = sr.ReleaseBuffer(space, AUDCLNT_BUFFERFLAGS_SILENT.0 as u32);
+                                let _ =
+                                    sr.ReleaseBuffer(space, AUDCLNT_BUFFERFLAGS_SILENT.0 as u32);
                             }
                         }
                     }
@@ -632,7 +636,12 @@ mod imp {
             unsafe { self.client.GetCurrentPadding() }
         }
 
-        pub fn write_frames(&self, frames: u32, samples: &[f32], audible: bool) -> windows::core::Result<()> {
+        pub fn write_frames(
+            &self,
+            frames: u32,
+            samples: &[f32],
+            audible: bool,
+        ) -> windows::core::Result<()> {
             if frames == 0 {
                 return Ok(());
             }
@@ -755,8 +764,10 @@ mod imp {
         unsafe { client.Start()? };
 
         let deadline = Instant::now() + Duration::from_millis(duration_ms);
-        let mut raw_mono = Vec::with_capacity((format.sample_rate as u64 * duration_ms / 1000) as usize);
-        let mut scratch = vec![0.0_f32; (format.sample_rate as usize / 5) * format.channels as usize];
+        let mut raw_mono =
+            Vec::with_capacity((format.sample_rate as u64 * duration_ms / 1000) as usize);
+        let mut scratch =
+            vec![0.0_f32; (format.sample_rate as usize / 5) * format.channels as usize];
 
         while Instant::now() < deadline && !stop.load(Ordering::Acquire) {
             let next = unsafe { capture.GetNextPacketSize()? };

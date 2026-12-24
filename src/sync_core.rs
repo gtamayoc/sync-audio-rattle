@@ -275,8 +275,7 @@ impl SyncController {
         };
 
         let err = self.smoothed_sec - self.target_sec;
-        self.integral =
-            (self.integral + ki * err * dt).clamp(-MAX_ADJUST_RATIO, MAX_ADJUST_RATIO);
+        self.integral = (self.integral + ki * err * dt).clamp(-MAX_ADJUST_RATIO, MAX_ADJUST_RATIO);
 
         let raw_adjust = kp * err + self.integral;
         let clamped_ppm = clamp_ppm((raw_adjust * 1_000_000.0).round() as i64);
@@ -568,7 +567,7 @@ impl OutputPipeline {
     const MAX_EXCESS_SEC: f64 = 0.040;
     const MARGIN_GROW_SEC: f64 = 0.003;
     const MAX_MARGIN_SEC: f64 = 0.035;
-    /// Shrinks temporary margin after 20 seconds of clean playback (vs 600s in upstream).
+    /// Shrinks temporary margin after 20 seconds of clean playback (vs 600s in typical repeaters).
     const CALM_SEC: f64 = 20.0;
     const FADE_SEC: f64 = 0.005;
     const MAX_OFFSET_SEC: f64 = 0.500;
@@ -800,9 +799,11 @@ impl OutputPipeline {
 
         let target = self.target_sec();
         self.controller.set_target(target);
-        let adjust =
-            self.controller
-                .update(self.virtual_fill_sec(now), ctrl_dt, self.clock_tracker.drift_ppm());
+        let adjust = self.controller.update(
+            self.virtual_fill_sec(now),
+            ctrl_dt,
+            self.clock_tracker.drift_ppm(),
+        );
 
         // Instant resync with click-free crossfade when drift error exceeds threshold.
         let err_us = ((self.controller.smoothed_fill() - target) * 1_000_000.0).round() as i64;

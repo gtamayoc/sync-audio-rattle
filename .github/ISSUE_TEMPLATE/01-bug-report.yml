@@ -1,0 +1,89 @@
+name: Bug Report
+description: Report a bug, crash, audio desync, or unexpected behavior
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please fill out the details below.
+        **Privacy reminder:** Do **not** paste your full `sync-audio.ini` or private Windows device GUIDs (`{0.0.0.00000000}.{...}`).
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Clear summary of what went wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Exact steps to reproduce the behavior.
+      placeholder: |
+        1. Launch sync-audio-rattle
+        2. Select devices A (USB) and B (3.5mm jack)
+        3. Click "Iniciar"
+        4. See error / desync
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+      description: What you expected to happen and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Low (cosmetic or minor inconvenience)
+        - Medium (feature partially broken or noticeable drift)
+        - High (audio fails, crash, or severe desync)
+        - Critical (data loss or security issue — please use Security Advisories for vulnerabilities)
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Routing Mode
+      options:
+        - Loopback (default)
+        - Dual-Out (experimental virtual cable / VB-Cable)
+        - Acoustic calibration (--calibrate)
+        - CLI (--list / --tone / --run)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SyncAudio Rattle Version
+      description: Output of `sync-audio-rattle --version` or release tag.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows Version & Audio Devices
+      description: Windows build and device types (no GUIDs needed).
+      placeholder: "Windows 11 24H2 — USB headset + Realtek 3.5mm jack"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Telemetry / Logs (Optional)
+      description: Relevant output from `--run` or the GUI status bar (strip device GUIDs).
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission Checklist
+      options:
+        - label: I removed any personal device GUIDs from pasted logs/config.
+          required: true
+        - label: I searched existing issues to confirm this is not a duplicate.
+          required: true

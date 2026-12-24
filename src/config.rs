@@ -103,9 +103,12 @@ impl Default for AppConfig {
 
 impl AppConfig {
     pub fn validate(&self) -> Result<(), ConfigError> {
-        if !self.resync_threshold_ms.is_finite() || !(2.0..=50.0).contains(&self.resync_threshold_ms)
+        if !self.resync_threshold_ms.is_finite()
+            || !(2.0..=50.0).contains(&self.resync_threshold_ms)
         {
-            return Err(ConfigError::InvalidResyncThreshold(self.resync_threshold_ms));
+            return Err(ConfigError::InvalidResyncThreshold(
+                self.resync_threshold_ms,
+            ));
         }
         if !self.base_margin_ms.is_finite() || !(2.0..=35.0).contains(&self.base_margin_ms) {
             return Err(ConfigError::InvalidMargin(self.base_margin_ms));

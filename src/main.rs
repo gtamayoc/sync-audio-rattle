@@ -12,6 +12,7 @@ fn print_help() {
            sync-audio-rattle --tone <idx>            Reproduce tono de prueba en una salida\n\
            sync-audio-rattle --run [--mode loopback|dual] [--seconds N]\n\
            sync-audio-rattle --calibrate <a> <b> [--mic <idx>]\n\
+           sync-audio-rattle --version               Muestra la version actual\n\
            sync-audio-rattle --help                  Muestra esta ayuda"
     );
 }
@@ -37,6 +38,10 @@ fn run_cli() -> Result<(), Box<dyn std::error::Error>> {
         print_help();
         return Ok(());
     }
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("sync-audio-rattle {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if args.iter().any(|a| a == "--list") {
         let outputs = wasapi::list_render_devices()?;
         println!("=== Dispositivos de SALIDA ({}) ===", outputs.len());
@@ -52,7 +57,10 @@ fn run_cli() -> Result<(), Box<dyn std::error::Error>> {
         }
         match wasapi::list_capture_devices() {
             Ok(mics) => {
-                println!("\n=== Dispositivos de ENTRADA / Microfonos ({}) ===", mics.len());
+                println!(
+                    "\n=== Dispositivos de ENTRADA / Microfonos ({}) ===",
+                    mics.len()
+                );
                 for (i, m) in mics.iter().enumerate() {
                     let tag = if m.is_default { " [default]" } else { "" };
                     println!("  {i}: {}{tag}\n     {}", m.name, m.id);
@@ -84,7 +92,12 @@ fn run_cli() -> Result<(), Box<dyn std::error::Error>> {
             .position(|a| a == "--mic")
             .and_then(|p| args.get(p + 1))
             .and_then(|s| s.parse::<usize>().ok())
-            .and_then(|i| wasapi::list_capture_devices().ok()?.get(i).map(|m| m.id.clone()));
+            .and_then(|i| {
+                wasapi::list_capture_devices()
+                    .ok()?
+                    .get(i)
+                    .map(|m| m.id.clone())
+            });
 
         println!("Calibrando A='{}' vs B='{}'...", dev_a.name, dev_b.name);
         let report = calibration::calibrate_two_devices(&dev_a.id, &dev_b.id, mic_id.as_deref())
