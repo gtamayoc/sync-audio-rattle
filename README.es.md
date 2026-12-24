@@ -1,6 +1,10 @@
 [English](README.md) | **Español**
 
-# SyncAudio Rattle
+<p align="center">
+  <img src="docs/assets/social-preview.jpg" alt="SyncAudio Rattle — Sincronizador de audio dual sin deriva para Windows" width="100%" />
+</p>
+
+<h1 align="center">SyncAudio Rattle</h1>
 
 **Sincronizador y divisor de audio de baja latencia para dos dispositivos en Windows 10/11 (WASAPI).** Reproduce el audio del sistema simultáneamente en dos audífonos o altavoces distintos (por ejemplo, **USB** y **jack 3.5 mm**) con **deriva cero** —incluso bajo alta presión de RAM y CPU—, escrito en Rust con PLL de reloj de hardware, buffers bloqueados en RAM, auto-calibración acústica opcional por micrófono y una especificación formal complementaria en **Rattle / AnTT**.
 

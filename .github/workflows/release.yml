@@ -23,7 +23,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Validate tag matches Cargo.toml version
         id: meta
@@ -110,7 +110,7 @@ jobs:
           Get-Content "dist/SHA256SUMS.txt"
 
       - name: Generate build provenance attestations
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/sync-audio-rattle-*-windows-x86_64.zip
@@ -147,7 +147,7 @@ jobs:
           ($notes + "`n" + $verifyBlock) | Out-File -FilePath "release_notes.md" -Encoding utf8
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/*

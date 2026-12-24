@@ -118,7 +118,7 @@ mod imp {
     impl MixFormatGuard {
         pub fn new(ptr: *mut WAVEFORMATEX) -> windows::core::Result<Self> {
             if ptr.is_null() {
-                Err(windows::core::Error::from_win32())
+                Err(windows::core::Error::from_thread())
             } else {
                 Ok(Self { ptr })
             }

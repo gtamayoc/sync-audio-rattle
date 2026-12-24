@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-24
+
+### Changed
+- Upgraded the `windows` crate from `0.61.3` to `0.101.0` (migrating `windows::core::Error::from_win32()` to `windows::core::Error::from_thread()` in `src/wasapi.rs`).
+- Upgraded GitHub Actions (`actions/checkout` v7, `actions/attest-build-provenance` v4, `softprops/action-gh-release` v3) for native Node 24 runner compatibility.
+
+### Fixed
+- Shortened the `Fuente virtual Dual-Out:` label in `src/gui.rs` so it never wraps or clips behind the `Iniciar` button in experimental Dual-Out mode.
+
+### Docs & Security
+- Added the `1280×640` hero banner (`docs/assets/social-preview.jpg`, compressed under 1 MB for GitHub Social Preview) to the top of `README.md` and `README.es.md`.
+- Enabled GitHub Repository Rulesets protecting `main` (no force-push, no deletion, required PR with resolved review threads, and all 3 CI status checks) and `develop` (no force-push, no deletion).
+
 ## [1.0.0] - 2026-12-24
 
 Initial public release of **SyncAudio Rattle**, a low-latency dual-device audio synchronizer for Windows 10/11 (WASAPI) built in Rust with a companion formal kernel specification in Rattle/AnTT.
