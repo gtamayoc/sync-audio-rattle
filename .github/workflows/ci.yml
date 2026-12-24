@@ -5,8 +5,6 @@ on:
     branches:
       - main
       - develop
-      - 'release/**'
-      - 'hotfix/**'
   pull_request:
     branches:
       - main
@@ -24,8 +22,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  preflight:
+    name: Check duplicate commit
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.check.outputs.should_run }}
+    steps:
+      - name: Skip redundant CI on develop when commit matches main
+        id: check
+        env:
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          MAIN_SHA=$(gh api "repos/${REPO}/git/ref/heads/main" --jq '.object.sha' 2>/dev/null || true)
+          echo "develop SHA: $SHA"
+          echo "main SHA:    ${MAIN_SHA:-<unavailable>}"
+          if [ -n "$MAIN_SHA" ] && [ "$SHA" = "$MAIN_SHA" ]; then
+            echo "Commit matches origin/main; skipping duplicate CI run on develop."
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   windows-ci:
     name: Windows (fmt, clippy, test, release build)
+    needs: [preflight]
+    if: ${{ !cancelled() && (needs.preflight.result == 'skipped' || (needs.preflight.result == 'success' && needs.preflight.outputs.should_run == 'true')) }}
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -62,6 +86,8 @@ jobs:
 
   linux-core-tests:
     name: Linux (portable DSP/PLL/calibration core tests)
+    needs: [preflight]
+    if: ${{ !cancelled() && (needs.preflight.result == 'skipped' || (needs.preflight.result == 'success' && needs.preflight.outputs.should_run == 'true')) }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -78,6 +104,8 @@ jobs:
 
   security-audit:
     name: RustSec Security Audit
+    needs: [preflight]
+    if: ${{ !cancelled() && (needs.preflight.result == 'skipped' || (needs.preflight.result == 'success' && needs.preflight.outputs.should_run == 'true')) }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

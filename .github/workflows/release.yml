@@ -1,6 +1,7 @@
 name: Release
 
 # Releases are triggered EXCLUSIVELY by pushing a Semantic Versioning Git tag.
+# Tags must point to a commit reachable from `main` (verified before building).
 # Normal commits and merges to main/develop NEVER create a release.
 on:
   push:
@@ -24,6 +25,22 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Verify tagged commit belongs to main
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to fetch origin/main to verify tag ancestry."
+          }
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          if ($LASTEXITCODE -ne 0) {
+            throw "Release tag '$tag' ($env:GITHUB_SHA) is not reachable from branch 'main'. Merge the release PR into 'main' before pushing the tag."
+          }
+          Write-Host "Verified: tag $tag ($env:GITHUB_SHA) is reachable from origin/main."
 
       - name: Validate tag matches Cargo.toml version
         id: meta
