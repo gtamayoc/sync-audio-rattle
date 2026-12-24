@@ -1,4 +1,5 @@
 //! CLI and desktop entry point for `sync-audio-rattle`.
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
 #[cfg(windows)]
 fn print_help() {
@@ -26,6 +27,11 @@ fn run_cli() -> Result<(), Box<dyn std::error::Error>> {
     if args.is_empty() || args.iter().any(|a| a == "--gui") {
         sync_audio_rattle::gui::run()?;
         return Ok(());
+    }
+    unsafe {
+        let _ = windows::Win32::System::Console::AttachConsole(
+            windows::Win32::System::Console::ATTACH_PARENT_PROCESS,
+        );
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
         print_help();

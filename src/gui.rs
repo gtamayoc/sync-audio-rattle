@@ -1,5 +1,52 @@
 //! Native Win32 desktop UI for `sync-audio-rattle` in Spanish.
 
+const MAX_ROWS: usize = 8;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct UiLayout {
+    dual_out_visible: bool,
+    actions_y: i32,
+    header_y: i32,
+    rows_start_y: i32,
+    row_pitch: i32,
+    status_y: i32,
+    window_width: i32,
+    window_height: i32,
+}
+
+impl UiLayout {
+    const WINDOW_WIDTH: i32 = 720;
+    const ROW_PITCH: i32 = 52;
+    const TOP_MARGIN: i32 = 12;
+    const DUAL_OUT_BAND_HEIGHT: i32 = 54;
+
+    const fn for_dual_out(visible: bool) -> Self {
+        let actions_y = if visible {
+            Self::TOP_MARGIN + Self::DUAL_OUT_BAND_HEIGHT
+        } else {
+            Self::TOP_MARGIN
+        };
+        let header_y = actions_y + 44;
+        let rows_start_y = header_y + 26;
+        let status_y = rows_start_y + (MAX_ROWS as i32) * Self::ROW_PITCH + 8;
+        let window_height = status_y + 116;
+        Self {
+            dual_out_visible: visible,
+            actions_y,
+            header_y,
+            rows_start_y,
+            row_pitch: Self::ROW_PITCH,
+            status_y,
+            window_width: Self::WINDOW_WIDTH,
+            window_height,
+        }
+    }
+
+    const fn row_y(&self, index: usize) -> i32 {
+        self.rows_start_y + (index as i32) * self.row_pitch
+    }
+}
+
 #[cfg(windows)]
 pub fn run() -> windows::core::Result<()> {
     use crate::calibration;
@@ -8,14 +55,13 @@ pub fn run() -> windows::core::Result<()> {
     use crate::wasapi::{self, AudioEndpoint};
     use std::sync::{Mutex, OnceLock};
     use windows::core::{w, PCWSTR};
-    use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
-    use windows::Win32::Graphics::Gdi::{COLOR_BTNFACE, HBRUSH};
+    use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use windows::Win32::Graphics::Gdi::{InvalidateRect, COLOR_BTNFACE, HBRUSH};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::*;
 
     const CONFIG_PATH: &str = "sync-audio.ini";
     const TIMER_ID: usize = 1;
-    const MAX_ROWS: usize = 8;
 
     const ID_MODE_LOOPBACK: usize = 1001;
     const ID_MODE_DUAL: usize = 1002;
@@ -27,6 +73,13 @@ pub fn run() -> windows::core::Result<()> {
     const ID_STATUS_BAR: usize = 1008;
     const ID_VIRTUAL_INFO: usize = 1009;
     const ID_VIRTUAL_COMBO: usize = 1010;
+    const ID_MENU_ENABLE_DUAL_OUT: usize = 1011;
+
+    const ID_HDR_DEVICE: usize = 1100;
+    const ID_HDR_OFFSET: usize = 1101;
+    const ID_HDR_GAIN: usize = 1102;
+    const ID_HDR_PHASE: usize = 1103;
+    const ID_HDR_TEST: usize = 1104;
 
     const ID_CHK_BASE: usize = 2000;
     const ID_NAME_BASE: usize = 2100;
@@ -41,6 +94,7 @@ pub fn run() -> windows::core::Result<()> {
         config: AppConfig,
         engine: Option<AudioEngine>,
         last_cal_msg: String,
+        dual_out_enabled: bool,
     }
 
     static STATE: OnceLock<Mutex<UiState>> = OnceLock::new();
@@ -48,14 +102,80 @@ pub fn run() -> windows::core::Result<()> {
 
     fn state() -> &'static Mutex<UiState> {
         STATE.get_or_init(|| {
-            let config = config::load(CONFIG_PATH).unwrap_or_default();
+            let mut config = config::load(CONFIG_PATH).unwrap_or_default();
+            config.mode = RoutingMode::Loopback;
             Mutex::new(UiState {
                 endpoints: Vec::new(),
                 config,
                 engine: None,
                 last_cal_msg: "Listo. Selecciona tus dispositivos USB y USB+Jack.".to_owned(),
+                dual_out_enabled: false,
             })
         })
+    }
+
+    unsafe fn move_ctrl(hwnd: HWND, id: usize, x: i32, y: i32, w: i32, h: i32) {
+        if let Ok(ctrl) = GetDlgItem(Some(hwnd), id as i32) {
+            let _ = MoveWindow(ctrl, x, y, w, h, true);
+        }
+    }
+
+    fn apply_layout(hwnd: HWND, visible: bool) {
+        let layout = UiLayout::for_dual_out(visible);
+        let cmd = if visible { SW_SHOW } else { SW_HIDE };
+        unsafe {
+            for id in [ID_MODE_LOOPBACK, ID_MODE_DUAL, ID_VIRTUAL_INFO, ID_VIRTUAL_COMBO] {
+                if let Ok(ctrl) = GetDlgItem(Some(hwnd), id as i32) {
+                    let _ = ShowWindow(ctrl, cmd);
+                }
+            }
+
+            // Action buttons
+            move_ctrl(hwnd, ID_BTN_START, 16, layout.actions_y, 95, 30);
+            move_ctrl(hwnd, ID_BTN_STOP, 120, layout.actions_y, 95, 30);
+            move_ctrl(hwnd, ID_BTN_RESYNC, 224, layout.actions_y, 135, 30);
+            move_ctrl(hwnd, ID_BTN_CALIBRATE, 368, layout.actions_y, 150, 30);
+            move_ctrl(hwnd, ID_BTN_REFRESH, 528, layout.actions_y, 100, 30);
+
+            // Table headers
+            move_ctrl(hwnd, ID_HDR_DEVICE, 16, layout.header_y, 360, 20);
+            move_ctrl(hwnd, ID_HDR_OFFSET, 390, layout.header_y, 70, 20);
+            move_ctrl(hwnd, ID_HDR_GAIN, 470, layout.header_y, 60, 20);
+            move_ctrl(hwnd, ID_HDR_PHASE, 542, layout.header_y, 48, 20);
+            move_ctrl(hwnd, ID_HDR_TEST, 600, layout.header_y, 68, 20);
+
+            // Dynamic device rows
+            for i in 0..MAX_ROWS {
+                let y = layout.row_y(i);
+                move_ctrl(hwnd, ID_CHK_BASE + i, 16, y + 2, 22, 20);
+                move_ctrl(hwnd, ID_NAME_BASE + i, 42, y + 4, 340, 20);
+                move_ctrl(hwnd, ID_OFFSET_BASE + i, 390, y, 70, 24);
+                move_ctrl(hwnd, ID_GAIN_BASE + i, 470, y, 60, 24);
+                move_ctrl(hwnd, ID_PHASE_BASE + i, 542, y + 2, 48, 20);
+                move_ctrl(hwnd, ID_TONE_BASE + i, 600, y, 68, 24);
+                move_ctrl(hwnd, ID_STATS_BASE + i, 42, y + 26, 620, 18);
+            }
+
+            // Status bar
+            move_ctrl(hwnd, ID_STATUS_BAR, 16, layout.status_y, 680, 36);
+
+            let mut rect = RECT::default();
+            let width = if GetWindowRect(hwnd, &mut rect).is_ok() {
+                rect.right - rect.left
+            } else {
+                layout.window_width
+            };
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                width,
+                layout.window_height,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+            let _ = InvalidateRect(Some(hwnd), None, true);
+        }
     }
 
     fn to_wide(text: &str) -> Vec<u16> {
@@ -197,8 +317,9 @@ pub fn run() -> windows::core::Result<()> {
         set_checked(hwnd, ID_MODE_LOOPBACK, st.config.mode == RoutingMode::Loopback);
         set_checked(hwnd, ID_MODE_DUAL, st.config.mode == RoutingMode::DualOutVirtual);
 
+        let layout = UiLayout::for_dual_out(st.dual_out_enabled);
         for (i, ep) in st.endpoints.iter().take(MAX_ROWS).enumerate() {
-            let y = 136 + (i as i32) * 52;
+            let y = layout.row_y(i);
             let saved = st.config.find_device(&ep.id);
             let selected = saved.map(|d| d.selected).unwrap_or(false);
             let offset = saved.map(|d| d.offset_ms).unwrap_or(0.0);
@@ -430,6 +551,23 @@ pub fn run() -> windows::core::Result<()> {
     ) -> LRESULT {
         match msg {
             WM_CREATE => {
+                unsafe {
+                    if let (Ok(menubar), Ok(settings_menu)) = (CreateMenu(), CreatePopupMenu()) {
+                        let _ = AppendMenuW(
+                            settings_menu,
+                            MF_STRING | MF_UNCHECKED,
+                            ID_MENU_ENABLE_DUAL_OUT,
+                            w!("Habilitar modo Dual-Out (experimental)"),
+                        );
+                        let _ = AppendMenuW(
+                            menubar,
+                            MF_POPUP,
+                            settings_menu.0 as usize,
+                            w!("Ajustes"),
+                        );
+                        let _ = SetMenu(hwnd, Some(menubar));
+                    }
+                }
                 // Routing mode radios
                 make_ctrl(
                     hwnd,
@@ -476,25 +614,28 @@ pub fn run() -> windows::core::Result<()> {
                     ID_VIRTUAL_COMBO,
                 );
 
+                let layout = UiLayout::for_dual_out(false);
+
                 // Action buttons
-                make_ctrl(hwnd, w!("BUTTON"), "Iniciar", WS_CHILD | WS_VISIBLE, 16, 66, 95, 30, ID_BTN_START);
-                make_ctrl(hwnd, w!("BUTTON"), "Detener", WS_CHILD | WS_VISIBLE, 120, 66, 95, 30, ID_BTN_STOP);
-                make_ctrl(hwnd, w!("BUTTON"), "Recalibrar ahora", WS_CHILD | WS_VISIBLE, 224, 66, 135, 30, ID_BTN_RESYNC);
-                make_ctrl(hwnd, w!("BUTTON"), "Auto-Calibrar (Mic)", WS_CHILD | WS_VISIBLE, 368, 66, 150, 30, ID_BTN_CALIBRATE);
-                make_ctrl(hwnd, w!("BUTTON"), "Actualizar", WS_CHILD | WS_VISIBLE, 528, 66, 100, 30, ID_BTN_REFRESH);
+                make_ctrl(hwnd, w!("BUTTON"), "Iniciar", WS_CHILD | WS_VISIBLE, 16, layout.actions_y, 95, 30, ID_BTN_START);
+                make_ctrl(hwnd, w!("BUTTON"), "Detener", WS_CHILD | WS_VISIBLE, 120, layout.actions_y, 95, 30, ID_BTN_STOP);
+                make_ctrl(hwnd, w!("BUTTON"), "Recalibrar ahora", WS_CHILD | WS_VISIBLE, 224, layout.actions_y, 135, 30, ID_BTN_RESYNC);
+                make_ctrl(hwnd, w!("BUTTON"), "Auto-Calibrar (Mic)", WS_CHILD | WS_VISIBLE, 368, layout.actions_y, 150, 30, ID_BTN_CALIBRATE);
+                make_ctrl(hwnd, w!("BUTTON"), "Actualizar", WS_CHILD | WS_VISIBLE, 528, layout.actions_y, 100, 30, ID_BTN_REFRESH);
 
                 // Table header
-                make_ctrl(hwnd, w!("STATIC"), "Usar   Dispositivo de salida", WS_CHILD | WS_VISIBLE, 16, 110, 360, 20, 1100);
-                make_ctrl(hwnd, w!("STATIC"), "Offset ms", WS_CHILD | WS_VISIBLE, 390, 110, 70, 20, 1101);
-                make_ctrl(hwnd, w!("STATIC"), "Gain", WS_CHILD | WS_VISIBLE, 470, 110, 60, 20, 1102);
-                make_ctrl(hwnd, w!("STATIC"), "Fase", WS_CHILD | WS_VISIBLE, 542, 110, 48, 20, 1103);
-                make_ctrl(hwnd, w!("STATIC"), "Test", WS_CHILD | WS_VISIBLE, 600, 110, 68, 20, 1104);
+                make_ctrl(hwnd, w!("STATIC"), "Usar   Dispositivo de salida", WS_CHILD | WS_VISIBLE, 16, layout.header_y, 360, 20, ID_HDR_DEVICE);
+                make_ctrl(hwnd, w!("STATIC"), "Offset ms", WS_CHILD | WS_VISIBLE, 390, layout.header_y, 70, 20, ID_HDR_OFFSET);
+                make_ctrl(hwnd, w!("STATIC"), "Gain", WS_CHILD | WS_VISIBLE, 470, layout.header_y, 60, 20, ID_HDR_GAIN);
+                make_ctrl(hwnd, w!("STATIC"), "Fase", WS_CHILD | WS_VISIBLE, 542, layout.header_y, 48, 20, ID_HDR_PHASE);
+                make_ctrl(hwnd, w!("STATIC"), "Test", WS_CHILD | WS_VISIBLE, 600, layout.header_y, 68, 20, ID_HDR_TEST);
 
                 // Status bar
-                make_ctrl(hwnd, w!("STATIC"), "Listo", WS_CHILD | WS_VISIBLE, 16, 560, 680, 36, ID_STATUS_BAR);
+                make_ctrl(hwnd, w!("STATIC"), "Listo", WS_CHILD | WS_VISIBLE, 16, layout.status_y, 680, 36, ID_STATUS_BAR);
 
                 rebuild_device_rows(hwnd);
                 let _ = SetTimer(Some(hwnd), TIMER_ID, 250, None);
+                apply_layout(hwnd, false);
                 LRESULT(0)
             }
             WM_TIMER if wparam.0 == TIMER_ID => {
@@ -604,6 +745,31 @@ pub fn run() -> windows::core::Result<()> {
                             let _ = wasapi::play_test_tone(&target_id);
                         });
                     }
+                } else if id == ID_MENU_ENABLE_DUAL_OUT {
+                    let enabled = if let Ok(mut st) = state().lock() {
+                        st.dual_out_enabled = !st.dual_out_enabled;
+                        if !st.dual_out_enabled && st.config.mode == RoutingMode::DualOutVirtual {
+                            st.config.mode = RoutingMode::Loopback;
+                            set_checked(hwnd, ID_MODE_LOOPBACK, true);
+                            set_checked(hwnd, ID_MODE_DUAL, false);
+                            let _ = config::save(CONFIG_PATH, &st.config);
+                        }
+                        st.dual_out_enabled
+                    } else {
+                        false
+                    };
+                    unsafe {
+                        let menu = GetMenu(hwnd);
+                        if !menu.is_invalid() {
+                            let flag = if enabled { MF_CHECKED.0 } else { MF_UNCHECKED.0 };
+                            let _ = CheckMenuItem(
+                                menu,
+                                ID_MENU_ENABLE_DUAL_OUT as u32,
+                                MF_BYCOMMAND.0 | flag,
+                            );
+                        }
+                    }
+                    apply_layout(hwnd, enabled);
                 } else if id == ID_MODE_LOOPBACK
                     || id == ID_MODE_DUAL
                     || (id == ID_VIRTUAL_COMBO && code == CBN_SELCHANGE)
@@ -647,6 +813,7 @@ pub fn run() -> windows::core::Result<()> {
         });
 
         let instance = GetModuleHandleW(None)?;
+        let initial = UiLayout::for_dual_out(false);
         let _hwnd = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             w!("SyncAudioRattleWnd"),
@@ -654,8 +821,8 @@ pub fn run() -> windows::core::Result<()> {
             WS_OVERLAPPEDWINDOW | WS_VISIBLE,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
-            720,
-            640,
+            initial.window_width,
+            initial.window_height,
             None,
             None,
             Some(HINSTANCE(instance.0)),
@@ -674,4 +841,43 @@ pub fn run() -> windows::core::Result<()> {
 #[cfg(not(windows))]
 pub fn run() -> Result<(), &'static str> {
     Err("GUI is only available on Windows")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{UiLayout, MAX_ROWS};
+
+    #[test]
+    fn hidden_dual_out_layout_removes_top_gap() {
+        let layout = UiLayout::for_dual_out(false);
+        assert!(!layout.dual_out_visible);
+        assert_eq!(layout.actions_y, 12);
+        assert_eq!(layout.header_y, 56);
+        assert_eq!(layout.rows_start_y, 82);
+        assert_eq!(layout.row_y(0), 82);
+        assert_eq!(layout.status_y, 506);
+        assert!(layout.window_height > layout.status_y + 36);
+    }
+
+    #[test]
+    fn visible_dual_out_layout_clears_dual_out_band_and_shifts_uniformly() {
+        let hidden = UiLayout::for_dual_out(false);
+        let visible = UiLayout::for_dual_out(true);
+        let shift = UiLayout::DUAL_OUT_BAND_HEIGHT;
+
+        assert!(visible.dual_out_visible);
+        assert_eq!(visible.actions_y, 66);
+        assert!(visible.actions_y >= 62);
+        assert_eq!(visible.actions_y - hidden.actions_y, shift);
+        assert_eq!(visible.header_y - hidden.header_y, shift);
+        assert_eq!(visible.rows_start_y - hidden.rows_start_y, shift);
+        assert_eq!(visible.status_y - hidden.status_y, shift);
+        assert_eq!(visible.window_height - hidden.window_height, shift);
+
+        for i in 0..MAX_ROWS {
+            assert_eq!(visible.row_y(i) - hidden.row_y(i), shift);
+        }
+        let last_row_bottom = visible.row_y(MAX_ROWS - 1) + 26 + 18;
+        assert!(visible.status_y >= last_row_bottom);
+    }
 }
